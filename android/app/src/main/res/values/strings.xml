@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">رستمانه</string>
+    <string name="title_activity_main">رستمانه</string>
+    <string name="package_name">ir.rostamaneh.game</string>
+    <string name="custom_url_scheme">ir.rostamaneh.game</string>
+</resources>

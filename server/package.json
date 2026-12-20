@@ -1,0 +1,13 @@
+{
+  "name": "rostamaneh-api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Ultra-lightweight isolated Node.js + SQLite (WASM) backend for Rostamaneh (Haft-Khan)",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "sql.js": "1.12.0"
+  }
+}

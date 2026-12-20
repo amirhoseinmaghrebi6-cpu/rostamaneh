@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.local
+server/.env
+server/data/
+server/node_modules/
+android/app/build/
+android/.gradle/
+android/local.properties
+*.keystore
+*.jks

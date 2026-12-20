@@ -1,0 +1,22 @@
+{
+  "name": "رستمانه — هفت‌خوان",
+  "short_name": "رستمانه",
+  "description": "بازی اکشن تاکتیکی اسلوموشن و کمانه‌ای برگرفته از هفت‌خوان رستم — ۱۷۵ مرحله در ۷ خوان",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c0806",
+  "theme_color": "#0c0806",
+  "categories": ["games", "action", "puzzle"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+name: Build Rostamaneh Android (CafeBazaar & Myket)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: 'نوع خروجی (auto = امضاشده اگر کلید باشد، وگرنه Debug قابل نصب)'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - debug
+          - release
+      version_code:
+        description: 'Version Code (مثلاً 1، 2، 3...)'
+        required: true
+        default: '1'
+        type: string
+      version_name:
+        description: 'Version Name (مثلاً 1.0.0)'
+        required: true
+        default: '1.0.0'
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-android:
+    name: Build CafeBazaar & Myket APKs/AABs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Type-check TypeScript
+        run: npm run typecheck
+
+      - name: Build web bundle (Vite)
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Resolve build mode & decode signing keystore (if provided)
+        id: mode
+        env:
+          REQUESTED_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.build_mode || 'auto' }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          TAG_NAME: ${{ github.ref_name }}
+          INPUT_VER_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.version_code || '1' }}
+          INPUT_VER_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.version_name || '' }}
+        run: |
+          HAS_KEYSTORE="false"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > android/app/release.keystore
+            HAS_KEYSTORE="true"
+            echo "Decoded release.keystore successfully."
+          fi
+
+          if [ "$REQUESTED_MODE" = "release" ] && [ "$HAS_KEYSTORE" != "true" ]; then
+            echo "::error::Release build requested, but ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD secrets are missing."
+            exit 1
+          fi
+
+          if [ "$REQUESTED_MODE" = "release" ]; then
+            EFFECTIVE="release"
+          elif [ "$REQUESTED_MODE" = "debug" ]; then
+            EFFECTIVE="debug"
+          elif [ "$HAS_KEYSTORE" = "true" ]; then
+            EFFECTIVE="release"
+          else
+            EFFECTIVE="debug"
+          fi
+
+          VER_NAME="$INPUT_VER_NAME"
+          if [ -z "$VER_NAME" ]; then
+            VER_NAME="${TAG_NAME#v}"
+          fi
+          if [ -z "$VER_NAME" ]; then
+            VER_NAME="1.0.0"
+          fi
+
+          echo "effective_mode=$EFFECTIVE" >> "$GITHUB_OUTPUT"
+          echo "has_keystore=$HAS_KEYSTORE" >> "$GITHUB_OUTPUT"
+          echo "version_code=$INPUT_VER_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VER_NAME" >> "$GITHUB_OUTPUT"
+          echo "Effective build mode: $EFFECTIVE (version $VER_NAME / code $INPUT_VER_CODE)"
+
+      - name: Build Android flavors (CafeBazaar & Myket)
+        env:
+          ANDROID_VERSION_CODE: ${{ steps.mode.outputs.version_code }}
+          ANDROID_VERSION_NAME: ${{ steps.mode.outputs.version_name }}
+          BAZAAR_RSA_KEY: ${{ secrets.BAZAAR_RSA_KEY }}
+          MYKET_RSA_KEY: ${{ secrets.MYKET_RSA_KEY }}
+          ANDROID_KEYSTORE_PATH: ${{ steps.mode.outputs.has_keystore == 'true' && 'release.keystore' || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x android/gradlew
+          cd android
+          if [ "${{ steps.mode.outputs.effective_mode }}" = "release" ]; then
+            ./gradlew --no-daemon \
+              assembleCafebazaarRelease \
+              bundleCafebazaarRelease \
+              assembleMyketRelease \
+              bundleMyketRelease
+          else
+            ./gradlew --no-daemon \
+              assembleCafebazaarDebug \
+              assembleMyketDebug
+          fi
+
+      - name: Collect cleanly named build artifacts
+        run: |
+          mkdir -p build-outputs
+          MODE="${{ steps.mode.outputs.effective_mode }}"
+          VER="${{ steps.mode.outputs.version_name }}"
+
+          if [ "$MODE" = "release" ]; then
+            cp android/app/build/outputs/apk/cafebazaar/release/app-cafebazaar-release.apk \
+               "build-outputs/rostamaneh-cafebazaar-v${VER}-release.apk"
+            cp android/app/build/outputs/bundle/cafebazaarRelease/app-cafebazaar-release.aab \
+               "build-outputs/rostamaneh-cafebazaar-v${VER}-release.aab"
+            cp android/app/build/outputs/apk/myket/release/app-myket-release.apk \
+               "build-outputs/rostamaneh-myket-v${VER}-release.apk"
+            cp android/app/build/outputs/bundle/myketRelease/app-myket-release.aab \
+               "build-outputs/rostamaneh-myket-v${VER}-release.aab"
+          else
+            cp android/app/build/outputs/apk/cafebazaar/debug/app-cafebazaar-debug.apk \
+               "build-outputs/rostamaneh-cafebazaar-v${VER}-debug.apk"
+            cp android/app/build/outputs/apk/myket/debug/app-myket-debug.apk \
+               "build-outputs/rostamaneh-myket-v${VER}-debug.apk"
+          fi
+
+          ls -lh build-outputs/
+
+      - name: Upload CafeBazaar & Myket artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rostamaneh-android-${{ steps.mode.outputs.effective_mode }}-v${{ steps.mode.outputs.version_name }}
+          path: build-outputs/*
+          retention-days: 30

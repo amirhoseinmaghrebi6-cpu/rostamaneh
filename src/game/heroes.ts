@@ -1,0 +1,73 @@
+import { HeroDef } from '../types/game';
+
+export const PLAYABLE_HEROES: HeroDef[] = [
+  {
+    id: 'rostam',
+    name: 'رستمِ دستان',
+    title: 'پهلوانِ سیستان',
+    price: 0,
+    portraitUrl: './assets/rostam-token.jpg',
+    description: 'قهرمان متعادل و قدرتمند با گرز گاوسار و ببر بیان.',
+    statBadges: ['۱۰۰ جان', 'تعادل کامل'],
+    primary: '#fbbf24',
+    secondary: '#ea580c',
+    glow: 'rgba(251, 191, 36, 0.85)',
+    bonuses: { maxHp: 100 },
+  },
+  {
+    id: 'sohrab',
+    name: 'سهرابِ تندرو',
+    title: 'جوانِ بی‌باک',
+    price: 450,
+    portraitUrl: './assets/hero-sohrab.jpg',
+    description: 'بسیار چابک؛ +۱ کمانه اضافه و ۲۰٪ طول یورش بلندتر در هر پرتاب!',
+    statBadges: ['۹۵ جان', '+۱ کمانه', '+۲۰٪ یورش'],
+    primary: '#38bdf8',
+    secondary: '#0369a1',
+    glow: 'rgba(56, 189, 248, 0.85)',
+    bonuses: { maxHp: 95, extraDashBounces: 1, dashDurationMult: 1.2 },
+  },
+  {
+    id: 'gordafarid',
+    name: 'گُردآفریدِ دلیر',
+    title: 'بانوی سپردار',
+    price: 650,
+    portraitUrl: './assets/hero-gordafarid.jpg',
+    description: 'دفاع و تمرکز بی‌نظیر؛ ۱ سپر رایگان در هر مرحله + ۳۰٪ نَفَس بیشتر!',
+    statBadges: ['۱۱۵ جان', '+۱ سپر رایگان', '+۳۰٪ نَفَس'],
+    primary: '#f43f5e',
+    secondary: '#9f1239',
+    glow: 'rgba(244, 63, 94, 0.85)',
+    bonuses: { maxHp: 115, shieldCharges: 1, slowMoBonus: 1.3 },
+  },
+  {
+    id: 'esfandiar',
+    name: 'اسفندیارِ رویین‌تن',
+    title: 'سردارِ شکست‌ناپذیر',
+    price: 1100,
+    portraitUrl: './assets/hero-esfandiar.jpg',
+    description: 'بدنِ رویین‌تن! ۱۵۰ جان پایه و ۲۵٪ کاهش آسیب تمام ضربات و تله‌ها!',
+    statBadges: ['۱۵۰ جان', '-۲۵٪ آسیب'],
+    primary: '#ef4444',
+    secondary: '#fbbf24',
+    glow: 'rgba(239, 68, 68, 0.88)',
+    bonuses: { maxHp: 150, damageReduction: 0.25 },
+  },
+  {
+    id: 'zal_simorgh',
+    name: 'زال و سیمرغ',
+    title: 'فرزندِ اسطوره',
+    price: 1600,
+    portraitUrl: './assets/hero-zal.jpg',
+    description: 'قدرتِ افسونِ سیمرغ: +۱ برش مجاز دائمی، +۱ سپر و سپرشکن ذاتی!',
+    statBadges: ['۱۳۰ جان', '+۱ برش', 'سپرشکن'],
+    primary: '#14b8a6',
+    secondary: '#fbbf24',
+    glow: 'rgba(20, 184, 166, 0.9)',
+    bonuses: { maxHp: 130, extraMoves: 1, shieldCharges: 1, breaksShields: true },
+  },
+];
+
+export function getHeroById(id: string): HeroDef {
+  return PLAYABLE_HEROES.find((h) => h.id === id) || PLAYABLE_HEROES[0];
+}
