@@ -42,13 +42,24 @@ jobs:
           cache: 'npm'
 
       - name: Setup Java 21 (Temurin)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Prepare pre-installed Android SDK & accept licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "Using pre-installed Android SDK at: $SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER=$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$SDKMANAGER" ]; then
+            set +o pipefail
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          else
+            echo "sdkmanager not found; continuing with pre-accepted runner licenses."
+          fi
 
       - name: Install npm dependencies
         run: npm ci
@@ -143,22 +154,29 @@ jobs:
           MODE="${{ steps.mode.outputs.effective_mode }}"
           VER="${{ steps.mode.outputs.version_name }}"
 
+          find android/app/build/outputs -type f \( -name "*.apk" -o -name "*.aab" \) | sort
+
           if [ "$MODE" = "release" ]; then
-            cp android/app/build/outputs/apk/cafebazaar/release/app-cafebazaar-release.apk \
-               "build-outputs/rostamaneh-cafebazaar-v${VER}-release.apk"
-            cp android/app/build/outputs/bundle/cafebazaarRelease/app-cafebazaar-release.aab \
-               "build-outputs/rostamaneh-cafebazaar-v${VER}-release.aab"
-            cp android/app/build/outputs/apk/myket/release/app-myket-release.apk \
-               "build-outputs/rostamaneh-myket-v${VER}-release.apk"
-            cp android/app/build/outputs/bundle/myketRelease/app-myket-release.aab \
-               "build-outputs/rostamaneh-myket-v${VER}-release.aab"
+            CB_APK=$(find android/app/build/outputs/apk -type f -iname "*cafebazaar*release*.apk" | head -n 1 || true)
+            CB_AAB=$(find android/app/build/outputs/bundle -type f -iname "*cafebazaar*release*.aab" | head -n 1 || true)
+            MK_APK=$(find android/app/build/outputs/apk -type f -iname "*myket*release*.apk" | head -n 1 || true)
+            MK_AAB=$(find android/app/build/outputs/bundle -type f -iname "*myket*release*.aab" | head -n 1 || true)
+            [ -n "$CB_APK" ] && cp "$CB_APK" "build-outputs/rostamaneh-cafebazaar-v${VER}-release.apk"
+            [ -n "$CB_AAB" ] && cp "$CB_AAB" "build-outputs/rostamaneh-cafebazaar-v${VER}-release.aab"
+            [ -n "$MK_APK" ] && cp "$MK_APK" "build-outputs/rostamaneh-myket-v${VER}-release.apk"
+            [ -n "$MK_AAB" ] && cp "$MK_AAB" "build-outputs/rostamaneh-myket-v${VER}-release.aab"
           else
-            cp android/app/build/outputs/apk/cafebazaar/debug/app-cafebazaar-debug.apk \
-               "build-outputs/rostamaneh-cafebazaar-v${VER}-debug.apk"
-            cp android/app/build/outputs/apk/myket/debug/app-myket-debug.apk \
-               "build-outputs/rostamaneh-myket-v${VER}-debug.apk"
+            CB_APK=$(find android/app/build/outputs/apk -type f -iname "*cafebazaar*debug*.apk" | head -n 1 || true)
+            MK_APK=$(find android/app/build/outputs/apk -type f -iname "*myket*debug*.apk" | head -n 1 || true)
+            [ -n "$CB_APK" ] && cp "$CB_APK" "build-outputs/rostamaneh-cafebazaar-v${VER}-debug.apk"
+            [ -n "$MK_APK" ] && cp "$MK_APK" "build-outputs/rostamaneh-myket-v${VER}-debug.apk"
           fi
 
+          COUNT=$(ls -1 build-outputs | wc -l)
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::No APK or AAB artifacts were found in android/app/build/outputs!"
+            exit 1
+          fi
           ls -lh build-outputs/
 
       - name: Upload CafeBazaar & Myket artifacts
